@@ -2,6 +2,22 @@
    Movie & TV Vault — Layout & Responsive Shell
    ========================================================================== */
 
+html,
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.is-modal-open {
+  overflow: hidden;
+}
+
+.mobile-only,
+.mobile-toolbar-strip,
+.mobile-tabbar {
+  display: none;
+}
+
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -13,6 +29,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
+  padding-top: env(safe-area-inset-top);
   background: var(--bg-topbar, rgba(11, 14, 20, 0.9));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -357,22 +374,295 @@
   }
 }
 
-@media (max-width: 720px) {
-  .topbar-inner {
-    padding: var(--space-3) var(--space-4);
-    gap: var(--space-2);
+@media (max-width: 760px) {
+  .mobile-only {
+    display: inline-flex;
   }
-  .main-content {
-    padding: var(--space-4) var(--space-4) var(--space-10);
+  .btn-label-desktop {
+    display: none;
+  }
+
+  /* Slim 1-row mobile topbar */
+  .topbar-inner {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    min-height: 54px;
+  }
+  .topbar.is-search-open .topbar-inner {
+    flex-wrap: wrap;
+  }
+  .brand {
+    gap: 8px;
+    margin-right: 0;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-title {
+    font-size: 1rem;
+  }
+  .brand-sub,
+  .nav-tabs,
+  #btn-open-templates,
+  #btn-open-picker,
+  #btn-open-add {
+    display: none;
+  }
+  .topbar-actions {
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  #btn-open-settings {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+  }
+  .vault-status-pill {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 8px;
+    min-height: 32px;
+    font-size: 0.7rem;
   }
   .search-wrap {
-    order: 4;
-    flex: 1 1 100%;
+    display: none;
+    order: 10;
+    flex: 1 0 100%;
     max-width: none;
+    min-width: 0;
+    padding-top: 2px;
   }
+  .topbar.is-search-open .search-wrap {
+    display: block;
+  }
+
+  /* Compact profile quick-setup banner */
+  .profile-banner-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .profile-banner-lead {
+    font-size: var(--text-xs);
+    gap: 8px;
+  }
+  .profile-inline-form {
+    width: 100%;
+    gap: 6px;
+  }
+  .profile-inline-field {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .profile-inline-field input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Main content clears fixed bottom tab bar + iOS safe area */
+  .main-content {
+    padding: 10px 12px calc(86px + env(safe-area-inset-bottom));
+  }
+
+  /* Mobile collapsible filter toolbar */
+  .toolbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mobile-toolbar-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .mobile-result-count {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .mobile-filter-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  #btn-mobile-filters.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .filter-group {
+    width: 100%;
+    gap: 8px;
+  }
+  #lens-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  #lens-toggle .segmented-btn {
+    justify-content: center;
+    padding: 0.42rem 0.35rem;
+    min-height: 36px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toolbar:not(.is-filters-open) #filter-type,
+  .toolbar:not(.is-filters-open) #filter-status,
+  .toolbar:not(.is-filters-open) #filter-genre,
+  .toolbar:not(.is-filters-open) #filter-language,
+  .toolbar:not(.is-filters-open) #filter-memories,
+  .toolbar:not(.is-filters-open) #btn-reset-filters,
+  .toolbar:not(.is-filters-open) .toolbar-meta > :not(#btn-fetch-all-posters) {
+    display: none;
+  }
+  .toolbar.is-filters-open #filter-type,
+  .toolbar.is-filters-open #filter-status,
+  .toolbar.is-filters-open #filter-genre,
+  .toolbar.is-filters-open #filter-language {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+  }
+  .toolbar.is-filters-open #filter-memories {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .toolbar.is-filters-open #btn-reset-filters {
+    margin-left: auto;
+  }
+  .toolbar.is-filters-open .toolbar-meta {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 10px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+  .toolbar.is-filters-open #result-count {
+    display: none;
+  }
+  .toolbar.is-filters-open #btn-fetch-all-posters {
+    grid-column: 1 / -1;
+  }
+  .toolbar.is-filters-open #sort-by {
+    min-width: 0;
+    width: 100%;
+  }
+  #btn-fetch-all-posters {
+    width: 100%;
+  }
+
+  /* Swipeable Color Scale Strip */
+  .color-legend-bar {
+    padding: 6px 8px;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .color-legend-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Fixed Letterboxd-style Bottom Tab Bar */
+  .mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    background: var(--bg-topbar, rgba(11, 14, 20, 0.94));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border-subtle);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .mobile-tabbar-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.66rem;
+    font-weight: 600;
+    min-height: 46px;
+    padding: 4px 2px;
+    border-radius: var(--radius-sm);
+    position: relative;
+  }
+  .mobile-tabbar-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-tabbar-btn.is-active {
+    color: var(--accent);
+  }
+  .mobile-tabbar-btn.is-active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 22px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+  .mobile-tabbar-add {
+    width: 44px;
+    height: 44px;
+    margin: -6px auto 0;
+    border-radius: var(--radius-full);
+    border: 0;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+    transition: transform var(--dur-fast);
+  }
+  .mobile-tabbar-add svg {
+    width: 22px;
+    height: 22px;
+  }
+  .mobile-tabbar-add:active {
+    transform: scale(0.94);
+  }
+
+  /* 4-column tablet portrait poster wall */
   .poster-grid {
-    grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
   }
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -380,10 +670,26 @@
   }
 }
 
+@media (max-width: 560px) {
+  .main-content {
+    padding: 10px 10px calc(86px + env(safe-area-inset-bottom));
+  }
+  /* Crisp Letterboxd 3-column phone poster wall */
+  .poster-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .color-legend-label {
+    display: none;
+  }
+}
+
 @media print {
   .topbar,
   .profile-banner,
   .toolbar,
+  .mobile-toolbar-strip,
+  .mobile-tabbar,
   .modal-backdrop {
     display: none !important;
   }

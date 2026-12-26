@@ -65,7 +65,7 @@
         </span>
         <div class="card-rev-score">
           ${colorObj ? renderSwatch(colorObj) : `<span class="card-unrated">—</span>`}
-          ${stars ? `<span class="card-stars">\u2605 ${stars.toFixed(1)}</span>` : colorObj ? `<span class="card-unrated" style="opacity:0.85">${esc(colorObj.shortLabel)}</span>` : ""}
+          ${stars ? `<span class="card-stars">\u2605 ${stars.toFixed(1)}</span>` : colorObj ? `<span class="card-unrated card-color-short">${esc(colorObj.shortLabel)}</span>` : ""}
         </div>
       </div>
     `;
@@ -367,6 +367,30 @@
     const countEl = document.getElementById("result-count");
     if (countEl) {
       countEl.textContent = `${entries.length} of ${state.entries.length} titles`;
+    }
+
+    const mobileCountEl = document.getElementById("mobile-result-count");
+    if (mobileCountEl) {
+      mobileCountEl.textContent =
+        entries.length === state.entries.length
+          ? `${entries.length} title${entries.length === 1 ? "" : "s"}`
+          : `${entries.length} of ${state.entries.length}`;
+    }
+
+    const secondaryFilterCount =
+      (state.filters.type !== "all" ? 1 : 0) +
+      (state.filters.status !== "all" ? 1 : 0) +
+      (state.filters.genre !== "all" ? 1 : 0) +
+      (state.filters.language !== "all" ? 1 : 0) +
+      (state.filters.memoriesOnly ? 1 : 0);
+    const mobileFilterBadge = document.getElementById("mobile-filter-badge");
+    if (mobileFilterBadge) {
+      mobileFilterBadge.hidden = secondaryFilterCount === 0;
+      mobileFilterBadge.textContent = String(secondaryFilterCount);
+    }
+    const mobileFilterBtn = document.getElementById("btn-mobile-filters");
+    if (mobileFilterBtn) {
+      mobileFilterBtn.classList.toggle("is-active", secondaryFilterCount > 0);
     }
 
     // Prominent 1-click "Fetch Posters & Info (N)" button whenever titles need posters/meta

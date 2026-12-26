@@ -103,9 +103,17 @@
     if (discoverView) discoverView.hidden = state.view !== "discover";
     statsView.hidden = state.view !== "stats";
 
-    document.querySelectorAll(".nav-tab").forEach((tab) => {
+    document.querySelectorAll(".nav-tab, .mobile-tabbar-btn[data-view]").forEach((tab) => {
       tab.classList.toggle("is-active", tab.dataset.view === state.view);
     });
+
+    // Keep mobile search bar open whenever a search query is active
+    const topbarEl = document.querySelector(".topbar");
+    const mobileSearchBtn = document.getElementById("btn-mobile-search-toggle");
+    if (topbarEl && state.search && state.search.trim()) {
+      topbarEl.classList.add("is-search-open");
+      if (mobileSearchBtn) mobileSearchBtn.setAttribute("aria-expanded", "true");
+    }
 
     // Search clear button visibility & sort dropdown sync
     const clearBtn = document.getElementById("search-clear");
@@ -145,12 +153,72 @@
   async function init() {
     MV.store.subscribe(renderAll);
 
-    // Nav view tabs
+    // Nav view tabs (desktop topbar + mobile bottom tab bar)
     document.querySelectorAll(".nav-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         MV.store.setView(tab.dataset.view);
       });
     });
+
+    document.querySelectorAll(".mobile-tabbar-btn[data-view]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        MV.store.setView(tab.dataset.view);
+        if (typeof window.scrollTo === "function") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    });
+
+    document.getElementById("btn-mobile-add")?.addEventListener("click", () => {
+      MV.uiSettings.openAddModal();
+    });
+
+    // Mobile expandable search toggle
+    const mobileSearchBtn = document.getElementById("btn-mobile-search-toggle");
+    mobileSearchBtn?.addEventListener("click", () => {
+      const topbarEl = document.querySelector(".topbar");
+      if (!topbarEl) return;
+      const isOpen = topbarEl.classList.toggle("is-search-open");
+      mobileSearchBtn.setAttribute("aria-expanded", String(isOpen));
+      if (isOpen) {
+        const sInp = document.getElementById("global-search");
+        if (sInp) sInp.focus();
+      }
+    });
+
+    // Mobile collapsible filters drawer
+    const mobileFiltersBtn = document.getElementById("btn-mobile-filters");
+    mobileFiltersBtn?.addEventListener("click", () => {
+      const toolbarEl = document.querySelector("#view-library .toolbar");
+      if (!toolbarEl) return;
+      const isOpen = toolbarEl.classList.toggle("is-filters-open");
+      mobileFiltersBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    document.getElementById("btn-mobile-tonight")?.addEventListener("click", () => {
+      MV.uiPicker.openPickerModal();
+    });
+
+    document.getElementById("btn-mobile-theme-logo")?.addEventListener("click", () => {
+      MV.uiTemplates.openTemplatesModal();
+    });
+
+    // Lock background body scroll while any modal or lightbox is open
+    const syncModalBodyLock = () => {
+      const overlays = document.querySelectorAll(".modal-backdrop, .lightbox-backdrop");
+      let anyOpen = false;
+      overlays.forEach((el) => {
+        if (!el.hidden) anyOpen = true;
+      });
+      document.body.classList.toggle("is-modal-open", anyOpen);
+    };
+    syncModalBodyLock();
+    if (typeof MutationObserver !== "undefined") {
+      const modalObserver = new MutationObserver(syncModalBodyLock);
+      document.querySelectorAll(".modal-backdrop, .lightbox-backdrop").forEach((el) => {
+        modalObserver.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      });
+    }
 
     document.getElementById("brand-home")?.addEventListener("click", (e) => {
       e.preventDefault();

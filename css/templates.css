@@ -208,8 +208,7 @@ html[data-template="oled"] .poster-footer {
 }
 
 html[data-template="oled"] .brand-mark {
-  background: linear-gradient(145deg, #5ce1e6, #2563eb);
-  color: #050507;
+  background: transparent;
 }
 
 /* ==========================================================================
@@ -289,9 +288,38 @@ html[data-template="ledger"] .poster-review-snippet {
   border-left: 2px solid var(--border-strong);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 760px) {
   html[data-template="ledger"] .poster-grid {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  html[data-template="ledger"] .poster-card {
+    min-height: 126px;
+  }
+  html[data-template="ledger"] .poster-media {
+    width: 84px;
+  }
+  html[data-template="ledger"] .poster-footer {
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  html[data-template="editorial"] .poster-card {
+    padding: 4px 4px 0;
+  }
+  html[data-template="editorial"] .poster-card-ledger-head .poster-title {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+  html[data-template="editorial"] .poster-card-ledger-head .poster-sub {
+    display: none;
+  }
+  html[data-template="editorial"] .poster-footer {
+    padding: 5px 2px 6px;
+  }
+  html[data-template="oled"] .poster-card {
+    border-radius: 10px;
   }
 }
 
@@ -439,7 +467,7 @@ html[data-template="ledger"] .poster-review-snippet {
   line-height: 1.45;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .template-gallery {
     grid-template-columns: 1fr;
   }
@@ -498,11 +526,5 @@ html[data-template="ledger"] .poster-review-snippet {
 @media (max-width: 860px) {
   .logo-gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
-  .logo-gallery {
-    grid-template-columns: 1fr;
   }
 }
