@@ -896,7 +896,23 @@
     });
   }
 
-  function getPickerCandidates({ pool = "watchlist", type = "all", genre = "all", maxRuntime = "all" } = {}) {
+  function getPickerCandidates({
+    pool = "watchlist",
+    type = "all",
+    genre = "all",
+    language = "all",
+    era = "all",
+    maxRuntime = "all",
+    keyword = "",
+  } = {}) {
+    const q = String(keyword || "").trim().toLowerCase();
+    const moodKeywords =
+      MV.recommender && typeof MV.recommender.expandMoodKeywords === "function"
+        ? MV.recommender.expandMoodKeywords(q)
+        : q
+        ? [q]
+        : [];
+
     return state.entries.filter((entry) => {
       if (pool === "watchlist") {
         const isWatch =
@@ -910,11 +926,46 @@
       }
 
       if (type !== "all" && entry.type !== type) return false;
-      if (genre !== "all" && !(entry.genres || []).includes(genre)) return false;
-
+      if (genre !== "all") {
+        const gOk =
+          MV.recommender && typeof MV.recommender.matchesGenreFilter === "function"
+            ? MV.recommender.matchesGenreFilter(entry.genres, genre)
+            : (entry.genres || []).includes(genre);
+        if (!gOk) return false;
+      }
+      if (language !== "all") {
+        const entryLang = getEntryLanguage(entry);
+        const lOk =
+          language === "Other"
+            ? entryLang !== "English" && entryLang !== "Hindi"
+            : entryLang.toLowerCase() === language.toLowerCase();
+        if (!lOk) return false;
+      }
+      if (era !== "all") {
+        const y = Number(entry.releaseYear) || 0;
+        if (era === "2020s" && (y < 2020 || y > 2029)) return false;
+        if (era === "2010s" && (y < 2010 || y > 2019)) return false;
+        if (era === "2000s" && (y < 2000 || y > 2009)) return false;
+        if (era === "1990s" && (y < 1990 || y > 1999)) return false;
+        if (era === "classic" && (!y || y > 1989)) return false;
+      }
       if (maxRuntime !== "all") {
         const limit = Number(maxRuntime);
         if (entry.runtimeMinutes == null || entry.runtimeMinutes > limit) return false;
+      }
+      if (q) {
+        const haystack = [
+          entry.title,
+          entry.director,
+          ...(entry.cast || []),
+          ...(entry.genres || []),
+          entry.synopsis,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        const hit = moodKeywords.some((tok) => haystack.includes(tok));
+        if (!hit) return false;
       }
       return true;
     });

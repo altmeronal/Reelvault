@@ -55,6 +55,67 @@
     10765: "Sci-Fi",
   };
 
+  const LANG_NAME_TO_CODE = {
+    English: "en",
+    Hindi: "hi",
+    Korean: "ko",
+    Japanese: "ja",
+    Tamil: "ta",
+    Telugu: "te",
+    Malayalam: "ml",
+    Marathi: "mr",
+    Punjabi: "pa",
+    Bengali: "bn",
+    French: "fr",
+    Spanish: "es",
+    German: "de",
+    Italian: "it",
+    Chinese: "zh",
+    Portuguese: "pt",
+    Russian: "ru",
+  };
+
+  const GENRE_TO_TMDB_MOVIE_ID = {
+    Action: 28,
+    Adventure: 12,
+    Animation: 16,
+    Comedy: 35,
+    Crime: 80,
+    Documentary: 99,
+    Drama: 18,
+    Family: 10751,
+    Fantasy: 14,
+    History: 36,
+    Horror: 27,
+    Music: 10402,
+    Mystery: 9648,
+    Romance: 10749,
+    "Sci-Fi": 878,
+    Thriller: 53,
+    War: 10752,
+    Western: 37,
+  };
+
+  const GENRE_TO_TMDB_TV_ID = {
+    Action: 10759,
+    Adventure: 10759,
+    Animation: 16,
+    Comedy: 35,
+    Crime: 80,
+    Documentary: 99,
+    Drama: 18,
+    Family: 10751,
+    Fantasy: 10765,
+    History: 36,
+    Horror: 9648,
+    Mystery: 9648,
+    Romance: 10749,
+    "Sci-Fi": 10765,
+    Thriller: 80,
+    War: 10768,
+    Western: 37,
+  };
+
   function mapLanguageCode(code) {
     if (!code) return "English";
     const key = String(code).toLowerCase();
@@ -304,6 +365,316 @@
     const data = await fetchJson(url, headers);
     const raw = Array.isArray(data.results) ? data.results : [];
     return raw.slice(0, 10).map((item) => normalizeTmdbListItem(item, cleanType));
+  }
+
+  function getEraDateBounds(era) {
+    switch (era) {
+      case "2020s":
+        return { gte: "2020-01-01", lte: "2029-12-31" };
+      case "2010s":
+        return { gte: "2010-01-01", lte: "2019-12-31" };
+      case "2000s":
+        return { gte: "2000-01-01", lte: "2009-12-31" };
+      case "1990s":
+        return { gte: "1990-01-01", lte: "1999-12-31" };
+      case "classic":
+        return { gte: null, lte: "1989-12-31" };
+      default:
+        return { gte: null, lte: null };
+    }
+  }
+
+  async function discoverTmdbAdvanced(
+    {
+      type = "all",
+      genre = "all",
+      language = "all",
+      era = "all",
+      maxRuntime = "all",
+      keyword = "",
+      page = 1,
+    } = {},
+    apiKeys
+  ) {
+    if (!hasTmdbKey(apiKeys)) return [];
+    const types = type === "movie" ? ["movie"] : type === "tv" ? ["tv"] : ["movie", "tv"];
+    const langCode =
+      language && language !== "all" && language !== "Other"
+        ? LANG_NAME_TO_CODE[language] || null
+        : null;
+    const bounds = getEraDateBounds(era);
+    const tasks = [];
+
+    types.forEach((t) => {
+      const params = {
+        sort_by: "vote_average.desc",
+        include_adult: "false",
+        language: "en-US",
+        page: page || 1,
+        "vote_count.gte": t === "tv" || (langCode && langCode !== "en") ? 40 : 180,
+      };
+      if (langCode) params.with_original_language = langCode;
+      const genreId =
+        genre && genre !== "all"
+          ? t === "tv"
+            ? GENRE_TO_TMDB_TV_ID[genre]
+            : GENRE_TO_TMDB_MOVIE_ID[genre]
+          : null;
+      if (genreId) params.with_genres = String(genreId);
+      if (t === "movie") {
+        if (bounds.gte) params["primary_release_date.gte"] = bounds.gte;
+        if (bounds.lte) params["primary_release_date.lte"] = bounds.lte;
+        if (maxRuntime && maxRuntime !== "all") params["with_runtime.lte"] = Number(maxRuntime);
+      } else {
+        if (bounds.gte) params["first_air_date.gte"] = bounds.gte;
+        if (bounds.lte) params["first_air_date.lte"] = bounds.lte;
+      }
+
+      const { url, headers } = buildTmdbRequest(`/discover/${t}`, params, apiKeys.tmdb);
+      tasks.push(
+        fetchJson(url, headers).then((data) =>
+          (Array.isArray(data.results) ? data.results : [])
+            .slice(0, 20)
+            .map((item) => normalizeTmdbListItem(item, t))
+        )
+      );
+    });
+
+    const kw = String(keyword || "").trim();
+    if (kw) {
+      tasks.push(
+        searchTmdbAll(kw, apiKeys).then(async (res) => {
+          const out = [...(res.titles || [])];
+          if (res.people && res.people[0]?.personId) {
+            try {
+              const credits = await fetchPersonFilmography(res.people[0].personId, apiKeys);
+              out.push(...credits.slice(0, 16));
+            } catch {
+              // ignore person credit failure
+            }
+          }
+          return out;
+        })
+      );
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const seen = new Set();
+    const results = [];
+    settled.forEach((s) => {
+      if (s.status !== "fulfilled" || !Array.isArray(s.value)) return;
+      s.value.forEach((item) => {
+        const key = item.tmdbId ? `${item.type}:${item.tmdbId}` : normSimple(item.title);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        results.push(item);
+      });
+    });
+    return results;
+  }
+
+  function mapItunesGenre(rawGenre) {
+    const g = String(rawGenre || "").trim();
+    if (!g) return [];
+    const low = g.toLowerCase();
+    if (low.includes("sci-fi") || low.includes("science fiction")) return ["Sci-Fi"];
+    if (low.includes("action") && low.includes("adventure")) return ["Action", "Adventure"];
+    if (low.includes("rom")) return ["Romance"];
+    if (low.includes("kids") || low.includes("family")) return ["Family"];
+    if (low.includes("mus")) return ["Music"];
+    if (low.includes("horr")) return ["Horror"];
+    if (low.includes("thrill")) return ["Thriller"];
+    if (low.includes("myst")) return ["Mystery"];
+    if (low.includes("com")) return ["Comedy"];
+    if (low.includes("doc")) return ["Documentary"];
+    if (low.includes("anim")) return ["Animation"];
+    if (low.includes("fant")) return ["Fantasy"];
+    if (low.includes("crime")) return ["Crime"];
+    if (low.includes("hist")) return ["History"];
+    if (low.includes("west")) return ["Western"];
+    if (low.includes("war")) return ["War"];
+    if (low.includes("drama")) return ["Drama"];
+    if (low.includes("bollywood")) return ["Drama"];
+    return [g];
+  }
+
+  async function discoverFreeDatabase({
+    type = "all",
+    genre = "all",
+    language = "all",
+    era = "all",
+    maxRuntime = "all",
+    keyword = "",
+    tasteProfile = null,
+  } = {}) {
+    const INDIAN_LANGS = new Set(["Hindi", "Tamil", "Telugu", "Malayalam", "Punjabi", "Bengali", "Marathi"]);
+    const wantMovies = type === "all" || type === "movie";
+    const wantTv = type === "all" || type === "tv";
+    const kw = String(keyword || "").trim();
+    const g = genre && genre !== "all" ? genre : "";
+    const lang = language && language !== "all" && language !== "Other" ? language : "";
+    const country = INDIAN_LANGS.has(lang) ? "IN" : "US";
+    const inferredLang = lang || null;
+    const tasks = [];
+
+    if (wantMovies) {
+      const queries = [];
+      if (kw) {
+        queries.push(kw);
+        if (g) queries.push(`${kw} ${g}`);
+      } else {
+        if (lang === "Hindi") {
+          queries.push(g ? `Hindi ${g}` : "Hindi film");
+          queries.push(g ? `Bollywood ${g}` : "Bollywood");
+        } else if (lang && g) {
+          queries.push(`${lang} ${g}`);
+        } else if (g) {
+          queries.push(`${g} movie`);
+          if (tasteProfile?.topDirectors?.[0]?.name) {
+            queries.push(`${tasteProfile.topDirectors[0].name} ${g}`);
+          } else if (tasteProfile?.topActors?.[0]?.name) {
+            queries.push(`${tasteProfile.topActors[0].name}`);
+          }
+        } else if (lang) {
+          queries.push(`${lang} movie`);
+        } else if (tasteProfile?.topDirectors?.[0]?.name || tasteProfile?.topActors?.[0]?.name) {
+          if (tasteProfile.topDirectors?.[0]?.name) queries.push(tasteProfile.topDirectors[0].name);
+          if (tasteProfile.topActors?.[0]?.name) queries.push(tasteProfile.topActors[0].name);
+        } else {
+          queries.push("best drama movie");
+        }
+      }
+
+      const uniqueQueries = Array.from(new Set(queries.filter(Boolean))).slice(0, 3);
+      uniqueQueries.forEach((term) => {
+        const url =
+          "https://itunes.apple.com/search?term=" +
+          encodeURIComponent(term) +
+          "&media=movie&entity=movie&limit=25&country=" +
+          country;
+        tasks.push(
+          jsonpRequest(url).then((data) => {
+            const list = Array.isArray(data?.results) ? data.results : [];
+            return list.map((r) => {
+              const rawArt = r.artworkUrl100 || r.artworkUrl60 || "";
+              const posterUrl = rawArt ? rawArt.replace(/\d+x\d+bb\./, "600x900bb.") : null;
+              const year = r.releaseDate ? Number(String(r.releaseDate).slice(0, 4)) || null : null;
+              const runtimeMinutes = r.trackTimeMillis
+                ? Math.round(Number(r.trackTimeMillis) / 60000) || null
+                : null;
+              const genres = mapItunesGenre(r.primaryGenreName);
+              if (g && !genres.some((x) => x.toLowerCase() === g.toLowerCase())) {
+                const rawLow = `${r.primaryGenreName || ""} ${r.longDescription || ""} ${r.shortDescription || ""}`.toLowerCase();
+                if (rawLow.includes(g.toLowerCase())) genres.push(g);
+              }
+              return {
+                title: r.trackName || "Untitled",
+                type: "movie",
+                posterUrl,
+                backdropUrl: null,
+                releaseYear: year,
+                runtimeMinutes,
+                director: r.artistName || "",
+                genres,
+                cast: [],
+                synopsis: r.longDescription || r.shortDescription || "",
+                language: inferredLang || (String(r.primaryGenreName || "").toLowerCase().includes("bollywood") ? "Hindi" : "English"),
+                externalIds: null,
+                externalRatings: { tmdb: null, imdb: null },
+                source: "itunes",
+              };
+            });
+          })
+        );
+      });
+    }
+
+    if (wantTv) {
+      const tvQuery = kw || [lang, g].filter(Boolean).join(" ").trim();
+      if (tvQuery) {
+        const url = "https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(tvQuery);
+        tasks.push(
+          global.fetch(url).then(async (res) => {
+            if (!res.ok) return [];
+            const rows = await res.json();
+            return (Array.isArray(rows) ? rows : []).slice(0, 18).map((row) => {
+              const show = row.show || row;
+              return {
+                title: show.name || "Untitled",
+                type: "tv",
+                posterUrl: show.image?.original || show.image?.medium || null,
+                backdropUrl: null,
+                releaseYear: show.premiered ? Number(String(show.premiered).slice(0, 4)) || null : null,
+                runtimeMinutes: show.averageRuntime || show.runtime || null,
+                genres: Array.isArray(show.genres) ? show.genres : [],
+                language: show.language || inferredLang || "English",
+                director: "",
+                cast: [],
+                synopsis: stripHtml(show.summary),
+                externalIds: {
+                  tvmazeId: show.id,
+                  imdbId: show.externals?.imdb || null,
+                },
+                externalRatings: {
+                  tmdb: null,
+                  imdb:
+                    show.rating && typeof show.rating.average === "number"
+                      ? Number(show.rating.average.toFixed(1))
+                      : null,
+                },
+                source: "tvmaze",
+              };
+            });
+          })
+        );
+      } else {
+        tasks.push(
+          global.fetch("https://api.tvmaze.com/shows?page=0").then(async (res) => {
+            if (!res.ok) return [];
+            const rows = await res.json();
+            return (Array.isArray(rows) ? rows : [])
+              .filter((s) => (s.rating?.average || 0) >= 7.8)
+              .slice(0, 20)
+              .map((show) => ({
+                title: show.name || "Untitled",
+                type: "tv",
+                posterUrl: show.image?.original || show.image?.medium || null,
+                backdropUrl: null,
+                releaseYear: show.premiered ? Number(String(show.premiered).slice(0, 4)) || null : null,
+                runtimeMinutes: show.averageRuntime || show.runtime || null,
+                genres: Array.isArray(show.genres) ? show.genres : [],
+                language: show.language || "English",
+                director: "",
+                cast: [],
+                synopsis: stripHtml(show.summary),
+                externalIds: { tvmazeId: show.id, imdbId: show.externals?.imdb || null },
+                externalRatings: {
+                  tmdb: null,
+                  imdb:
+                    show.rating && typeof show.rating.average === "number"
+                      ? Number(show.rating.average.toFixed(1))
+                      : null,
+                },
+                source: "tvmaze",
+              }));
+          })
+        );
+      }
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const seen = new Set();
+    const out = [];
+    settled.forEach((s) => {
+      if (s.status !== "fulfilled" || !Array.isArray(s.value)) return;
+      s.value.forEach((item) => {
+        const key = `${item.type}:${normSimple(item.title)}`;
+        if (!item.title || seen.has(key)) return;
+        seen.add(key);
+        out.push(item);
+      });
+    });
+    return out;
   }
 
   async function searchTmdbAll(query, apiKeys) {
@@ -666,6 +1037,7 @@
 
   MV.api = {
     LANG_CODE_MAP,
+    LANG_NAME_TO_CODE,
     mapLanguageCode,
     mapGenreIds,
     buildTmdbRequest,
@@ -676,6 +1048,8 @@
     fetchTmdbDetails,
     fetchTmdbRecommendations,
     discoverTmdbByLanguage,
+    discoverTmdbAdvanced,
+    discoverFreeDatabase,
     fetchPersonFilmography,
     fetchItunesMovie,
     fetchTvMazeShow,
