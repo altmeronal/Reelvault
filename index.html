@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReelVault</title>
+  <link rel="icon" href="assets/favicon.ico?v=3" sizes="any" />
+  <link id="app-favicon-32" rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=3" />
+  <link id="app-favicon-png" rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png?v=3" />
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=3" />
+  <link id="app-apple-icon" rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=3" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ReelVault" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/templates.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#library" class="brand" id="brand-home">
+          <span class="brand-mark" id="brand-logo-mark" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="38" height="38" role="img" aria-label="ReelVault logo">
+              <rect x="1" y="1" width="62" height="62" rx="14" fill="#0d1118" stroke="rgba(255,255,255,0.1)" stroke-width="1.5" />
+              <circle cx="19.5" cy="32" r="10.2" fill="#68349A" />
+              <circle cx="44.5" cy="32" r="10.2" fill="#4FAD5B" />
+              <circle cx="32" cy="32" r="10.8" fill="#4FADEA" />
+              <polygon points="29.4,27 37.4,32 29.4,37" fill="#0d1118" />
+            </svg>
+          </span>
+          <span>
+            <span class="brand-title">ReelVault</span>
+            <span class="brand-sub">Offline Vault &middot; IndexedDB</span>
+          </span>
+        </a>
+
+        <nav class="nav-tabs" aria-label="Main views">
+          <button type="button" class="nav-tab is-active" data-view="library">Library</button>
+          <button type="button" class="nav-tab" data-view="favorites">Favorites</button>
+          <button type="button" class="nav-tab" data-view="discover">For You</button>
+          <button type="button" class="nav-tab" data-view="stats">Stats</button>
+        </nav>
+
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M21 21l-4.35-4.35"></path>
+          </svg>
+          <input
+            type="search"
+            id="global-search"
+            class="search-input"
+            placeholder="Search titles, actors, directors, genres..."
+            autocomplete="off"
+          />
+          <button type="button" id="search-clear" class="search-clear" title="Clear search" hidden>&times;</button>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sm vault-status-pill" id="btn-vault-status" title="Disk sync & backup status">
+            <span class="vault-status-dot" aria-hidden="true"></span>
+            <span id="vault-status-text">Local Only</span>
+          </button>
+          <button type="button" class="btn" id="btn-open-templates" title="Preview & switch visual templates and logos">
+            Theme &amp; Logo
+          </button>
+          <button type="button" class="btn" id="btn-open-picker" title="Pick something to watch tonight">
+            Tonight?
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-open-add">
+            <span aria-hidden="true">+</span> Add Title
+          </button>
+          <button type="button" class="btn" id="btn-open-settings" title="Settings, Display Names & Color Scale">
+            Settings
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- In-App Display Name Quick Bar -->
+    <section class="profile-banner" id="profile-banner" aria-label="Reviewer display names">
+      <div class="profile-banner-inner">
+        <div class="profile-banner-lead">
+          <span class="profile-banner-badge">Profiles</span>
+          <span>Set your display names right here — updates cards, toggles, and stats live:</span>
+        </div>
+        <form class="profile-inline-form" id="profile-inline-form">
+          <label class="profile-inline-field">
+            <span class="rev-dot rev-dot--me" aria-hidden="true"></span>
+            <span class="sr-only">Reviewer 1 display name</span>
+            <input type="text" id="quick-name-me" maxlength="20" placeholder="Your name" />
+          </label>
+          <label class="profile-inline-field">
+            <span class="rev-dot rev-dot--partner" aria-hidden="true"></span>
+            <span class="sr-only">Reviewer 2 display name</span>
+            <input type="text" id="quick-name-partner" maxlength="20" placeholder="Partner's name" />
+          </label>
+          <button type="submit" class="btn btn-sm btn-primary">Apply Names</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-dismiss-banner" title="Hide bar (still editable in Settings)">Hide</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- LIBRARY VIEW -->
+      <section id="view-library" aria-label="Movie and TV Library">
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <div class="filter-group">
+              <!-- Reviewer Lens (Both Side-by-Side vs Single) -->
+              <div class="segmented" id="lens-toggle" role="group" aria-label="Reviewer display mode">
+                <button type="button" class="segmented-btn is-active" data-lens="both">Side-by-Side</button>
+                <button type="button" class="segmented-btn" data-lens="me" id="lens-btn-me">
+                  <span class="rev-dot rev-dot--me"></span><span>Me</span>
+                </button>
+                <button type="button" class="segmented-btn" data-lens="partner" id="lens-btn-partner">
+                  <span class="rev-dot rev-dot--partner"></span><span>Partner</span>
+                </button>
+              </div>
+
+              <select id="filter-type" class="select-control" aria-label="Filter by type">
+                <option value="all">All Types</option>
+                <option value="movie">Movies</option>
+                <option value="tv">TV Shows</option>
+              </select>
+
+              <select id="filter-status" class="select-control" aria-label="Filter by status">
+                <option value="all">All Statuses</option>
+                <option value="watched">Watched</option>
+                <option value="watching">Watching</option>
+                <option value="watchlist">Watchlist</option>
+              </select>
+
+              <select id="filter-genre" class="select-control" aria-label="Filter by genre">
+                <option value="all">All Genres</option>
+              </select>
+
+              <select id="filter-language" class="select-control" aria-label="Filter by language">
+                <option value="all">All Languages</option>
+              </select>
+
+              <button type="button" id="filter-memories" class="filter-toggle" aria-pressed="false">
+                Memories Only
+              </button>
+
+              <button type="button" id="btn-reset-filters" class="btn btn-sm btn-ghost" hidden>
+                Reset Filters
+              </button>
+            </div>
+
+            <div class="toolbar-meta">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-fetch-all-posters" hidden>
+                Fetch Posters &amp; Info
+              </button>
+              <span class="result-count tabular-nums" id="result-count">0 titles</span>
+
+              <select id="sort-by" class="select-control" aria-label="Sort titles">
+                <option value="dateWatched-desc">Date Watched (Newest)</option>
+                <option value="colorRank-desc">Color Rating (Highest)</option>
+                <option value="stars-desc">Star Rating (Highest)</option>
+                <option value="disagreement-desc">Biggest Disagreement</option>
+                <option value="releaseYear-desc">Release Year (Newest)</option>
+                <option value="revenue-desc">Box Office Revenue</option>
+                <option value="title-asc">Title (A–Z)</option>
+              </select>
+
+              <div class="segmented" id="layout-toggle" role="group" aria-label="Library layout">
+                <button type="button" class="segmented-btn is-active" data-layout="grid">Posters</button>
+                <button type="button" class="segmented-btn" data-layout="table">Table</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive 9-Tier Color Legend / Filter Bar -->
+          <div class="color-legend-bar" id="color-legend-bar" aria-label="Filter by color rating"></div>
+        </div>
+
+        <!-- Did You Mean Autocorrect Banner -->
+        <div id="search-did-you-mean" class="did-you-mean-bar" hidden></div>
+
+        <!-- Poster Grid Container -->
+        <div id="poster-grid" class="poster-grid"></div>
+
+        <!-- Compact Table Container -->
+        <div id="table-container" class="table-container" hidden></div>
+
+        <!-- Empty State -->
+        <div id="library-empty" class="empty-state" hidden>
+          <h3>No matching titles in your vault</h3>
+          <p>Try clearing a filter or check the unowned matches below.</p>
+          <button type="button" class="btn btn-primary" id="btn-empty-reset">Clear All Filters</button>
+        </div>
+
+        <!-- Not in Your Vault — Explore & Filmography Panel -->
+        <section id="external-search-panel" class="explore-panel" aria-label="Titles not in your vault" hidden></section>
+      </section>
+
+      <!-- FAVORITES / HALL OF FAME VIEW -->
+      <section id="view-favorites" aria-label="Favorites Hall of Fame" hidden></section>
+
+      <!-- FOR YOU / RECOMMENDATIONS VIEW -->
+      <section id="view-discover" aria-label="Recommended For You" hidden></section>
+
+      <!-- STATS VIEW -->
+      <section id="view-stats" aria-label="Statistics Dashboard" hidden></section>
+    </main>
+  </div>
+
+  <!-- Title Detail Modal -->
+  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" hidden>
+    <div class="modal-panel" id="detail-modal-content"></div>
+  </div>
+
+  <!-- Add Title Modal -->
+  <div class="modal-backdrop" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title" hidden>
+    <div class="modal-panel modal-panel--narrow" id="add-modal-content"></div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="modal-panel modal-panel--narrow" id="settings-modal-content"></div>
+  </div>
+
+  <!-- Watch Tonight Picker Modal -->
+  <div class="modal-backdrop" id="picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-modal-title" hidden>
+    <div class="modal-panel modal-panel--narrow" id="picker-modal-content"></div>
+  </div>
+
+  <!-- Visual Templates Showcase Modal -->
+  <div class="modal-backdrop" id="templates-modal" role="dialog" aria-modal="true" aria-labelledby="templates-modal-title" hidden>
+    <div class="modal-panel" id="templates-modal-content"></div>
+  </div>
+
+  <!-- Unowned Title Preview Modal -->
+  <div class="modal-backdrop" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title" hidden>
+    <div class="modal-panel" id="preview-modal-content"></div>
+  </div>
+
+  <!-- Spreadsheet (.xlsx / .csv) Import Wizard Modal -->
+  <div class="modal-backdrop" id="import-sheet-modal" role="dialog" aria-modal="true" aria-labelledby="import-sheet-modal-title" hidden>
+    <div class="modal-panel" id="import-sheet-modal-content"></div>
+  </div>
+
+  <!-- Bulk Fetch Posters & Metadata Modal -->
+  <div class="modal-backdrop" id="enrich-modal" role="dialog" aria-modal="true" aria-labelledby="enrich-modal-title" hidden>
+    <div class="modal-panel modal-panel--narrow" id="enrich-modal-content"></div>
+  </div>
+
+  <!-- Full-Screen Lightbox -->
+  <div class="lightbox-backdrop" id="lightbox" role="dialog" aria-modal="true" aria-label="Memory photo viewer" hidden>
+    <div class="lightbox-controls">
+      <button type="button" class="btn btn-sm" id="lightbox-prev">Prev</button>
+      <button type="button" class="btn btn-sm" id="lightbox-next">Next</button>
+      <button type="button" class="btn btn-sm btn-primary" id="lightbox-close">Close</button>
+    </div>
+    <div class="lightbox-stage">
+      <img id="lightbox-img" src="" alt="" />
+    </div>
+    <div class="lightbox-caption">
+      <strong id="lightbox-title"></strong>
+      <span id="lightbox-date"></span>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-shelf" id="toast-shelf" aria-live="polite"></div>
+
+  <!-- Modular Vanilla JS (works seamlessly via both file:// and GitHub Pages/Netlify) -->
+  <script defer src="js/mock-data.js"></script>
+  <script defer src="js/catalog-data.js"></script>
+  <script defer src="js/fuzzy.js"></script>
+  <script defer src="js/db.js"></script>
+  <script defer src="js/vault-sync.js"></script>
+  <script defer src="js/api.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/importer.js"></script>
+  <script defer src="js/recommender.js"></script>
+  <script defer src="js/ui-library.js"></script>
+  <script defer src="js/ui-detail.js"></script>
+  <script defer src="js/ui-stats.js"></script>
+  <script defer src="js/ui-favorites.js"></script>
+  <script defer src="js/ui-discover.js"></script>
+  <script defer src="js/ui-picker.js"></script>
+  <script defer src="js/ui-templates.js"></script>
+  <script defer src="js/ui-explore.js"></script>
+  <script defer src="js/ui-importer.js"></script>
+  <script defer src="js/ui-settings.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

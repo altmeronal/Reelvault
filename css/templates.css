@@ -1,0 +1,508 @@
+/* ==========================================================================
+   Movie & TV Vault — 4 Visual Templates & Showcase Mockup Styles
+   1. obsidian  — Dark slate cinema grid + warm gold accent (Default)
+   2. editorial — Criterion Editorial (warm light paper + gallery mats)
+   3. oled      — Midnight OLED (pure black borderless streaming lounge)
+   4. ledger    — Archival Index Cards (horizontal cards + review quotes)
+   ========================================================================== */
+
+/* Defaults for hidden ledger-only card elements */
+.poster-card-ledger-head,
+.poster-review-snippet {
+  display: none;
+}
+
+/* Vault Sync Status Pill */
+.vault-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.vault-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.vault-status-pill--connected .vault-status-dot {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+}
+
+.vault-status-pill--warn .vault-status-dot,
+.vault-status-pill--needs-permission .vault-status-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.vault-status-pill--error .vault-status-dot {
+  background: #ef4444;
+}
+
+/* ==========================================================================
+   TEMPLATE 2: CRITERION EDITORIAL (Warm Light Paper Gallery)
+   ========================================================================== */
+html[data-template="editorial"] {
+  color-scheme: light;
+}
+
+html[data-template="editorial"] {
+  --bg-canvas: #f5f1e8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ede7da;
+  --bg-subtle: #e4dccb;
+  --bg-topbar: rgba(245, 241, 232, 0.94);
+  --bg-overlay: rgba(23, 21, 19, 0.62);
+
+  --border-subtle: rgba(23, 21, 19, 0.12);
+  --border-strong: rgba(23, 21, 19, 0.24);
+  --border-focus: rgba(180, 67, 44, 0.72);
+
+  --text-primary: #171513;
+  --text-secondary: #3f3a34;
+  --text-muted: #6c645a;
+
+  --accent: #b4432c;
+  --accent-hover: #96331e;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(180, 67, 44, 0.12);
+
+  --rev-me: #0284c7;
+  --rev-partner: #db2777;
+
+  --ok-bg: #ecfdf5;
+  --ok-border: #15803d;
+  --ok-text: #166534;
+  --warn-bg: #fffbeb;
+  --warn-border: #b45309;
+  --warn-text: #92400e;
+  --danger-bg: #fef2f2;
+  --danger-border: #dc2626;
+  --danger-text: #991b1b;
+
+  --shadow-sm: 0 2px 10px rgba(23, 21, 19, 0.08);
+  --shadow-md: 0 10px 26px rgba(23, 21, 19, 0.14);
+  --shadow-lg: 0 20px 50px rgba(23, 21, 19, 0.24);
+}
+
+html[data-template="editorial"] .poster-card {
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 8px 8px 0;
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-template="editorial"] .poster-media {
+  border-radius: 3px;
+}
+
+html[data-template="editorial"] .poster-scrim {
+  display: none;
+}
+
+html[data-template="editorial"] .poster-card-ledger-head {
+  display: block;
+  margin-bottom: 4px;
+}
+
+html[data-template="editorial"] .poster-card-ledger-head .poster-title {
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+html[data-template="editorial"] .poster-card-ledger-head .poster-sub {
+  color: var(--text-muted);
+}
+
+html[data-template="editorial"] .poster-footer {
+  padding: var(--space-3) 2px var(--space-3);
+  border-top: 0;
+  background: transparent;
+}
+
+html[data-template="editorial"] .detail-hero .detail-title,
+html[data-template="editorial"] .detail-hero .detail-facts,
+html[data-template="editorial"] .detail-hero .detail-facts span {
+  color: #f8fafc;
+}
+
+html[data-template="editorial"] .detail-hero .select-control {
+  background: rgba(18, 23, 34, 0.85);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* Keep dark contrast inside poster chips & lightbox in light mode */
+html[data-template="editorial"] .poster-chip {
+  background: rgba(23, 21, 19, 0.82);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+html[data-template="editorial"] .detail-hero .poster-chip {
+  background: rgba(11, 14, 20, 0.78);
+  color: #f8fafc;
+}
+
+html[data-template="editorial"] .lightbox-backdrop {
+  color: #f8fafc;
+}
+
+html[data-template="editorial"] .rec-reason {
+  color: #8f301d;
+  border-color: rgba(180, 67, 44, 0.28);
+}
+
+html[data-template="editorial"] .typeahead-lang-badge {
+  color: #8f301d;
+  background: rgba(180, 67, 44, 0.1);
+  border-color: rgba(180, 67, 44, 0.3);
+}
+
+html[data-template="editorial"] .data-table tbody tr:hover {
+  background: rgba(23, 21, 19, 0.035);
+}
+
+/* ==========================================================================
+   TEMPLATE 3: MIDNIGHT OLED (Pure Black Borderless Streaming Lounge)
+   ========================================================================== */
+html[data-template="oled"] {
+  --bg-canvas: #050507;
+  --bg-surface: #0b0c10;
+  --bg-elevated: #12141c;
+  --bg-subtle: #191d28;
+  --bg-topbar: rgba(5, 5, 7, 0.92);
+  --bg-overlay: rgba(2, 2, 4, 0.88);
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-focus: rgba(92, 225, 230, 0.75);
+
+  --accent: #5ce1e6;
+  --accent-hover: #83edf0;
+  --accent-ink: #050507;
+  --accent-soft: rgba(92, 225, 230, 0.14);
+}
+
+html[data-template="oled"] .poster-card {
+  border-color: transparent;
+  border-radius: 16px;
+  background: #0b0c10;
+}
+
+html[data-template="oled"] .poster-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  border-color: rgba(92, 225, 230, 0.45);
+  box-shadow: 0 14px 36px rgba(92, 225, 230, 0.14);
+}
+
+html[data-template="oled"] .poster-footer {
+  background: linear-gradient(180deg, #0b0c10 0%, #07080b 100%);
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-template="oled"] .brand-mark {
+  background: linear-gradient(145deg, #5ce1e6, #2563eb);
+  color: #050507;
+}
+
+/* ==========================================================================
+   TEMPLATE 4: ARCHIVAL INDEX CARDS (Horizontal Split Cards + Review Quotes)
+   ========================================================================== */
+html[data-template="ledger"] {
+  --bg-canvas: #12100e;
+  --bg-surface: #1a1714;
+  --bg-elevated: #231f1b;
+  --bg-subtle: #2c2722;
+  --bg-topbar: rgba(18, 16, 14, 0.94);
+
+  --accent: #d8a648;
+  --accent-hover: #e6ba65;
+  --accent-ink: #12100e;
+  --accent-soft: rgba(216, 166, 72, 0.14);
+}
+
+html[data-template="ledger"] .poster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--space-4);
+}
+
+html[data-template="ledger"] .poster-card {
+  flex-direction: row;
+  border-radius: var(--radius-md);
+  min-height: 170px;
+}
+
+html[data-template="ledger"] .poster-media {
+  width: 112px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+}
+
+html[data-template="ledger"] .poster-scrim {
+  display: none;
+}
+
+html[data-template="ledger"] .poster-top-badges {
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+html[data-template="ledger"] .poster-footer {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+  border-left: 1px solid var(--border-subtle);
+  padding: var(--space-3) var(--space-4);
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+html[data-template="ledger"] .poster-card-ledger-head {
+  display: block;
+}
+
+html[data-template="ledger"] .poster-card-ledger-head .poster-title {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+
+html[data-template="ledger"] .poster-review-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-style: italic;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  padding-left: 8px;
+  border-left: 2px solid var(--border-strong);
+}
+
+@media (max-width: 520px) {
+  html[data-template="ledger"] .poster-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   TEMPLATE SHOWCASE MODAL & MINIATURE MOCKUPS
+   ========================================================================== */
+.template-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.template-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.template-mockup {
+  border-radius: var(--radius-md);
+  padding: 10px;
+  height: 162px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+}
+
+.mock-topbar {
+  height: 16px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  gap: 6px;
+}
+
+.mock-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.mock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.mock-pill {
+  height: 6px;
+  width: 28px;
+  border-radius: 99px;
+}
+
+.mock-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  flex: 1;
+}
+
+.mock-poster {
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 5px;
+  gap: 3px;
+}
+
+.mock-line {
+  height: 5px;
+  border-radius: 2px;
+}
+
+.mock-swatches {
+  display: flex;
+  gap: 3px;
+}
+
+.mock-swatches span {
+  width: 8px;
+  height: 5px;
+  border-radius: 2px;
+}
+
+.mock-ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.mock-ledger-row {
+  display: flex;
+  gap: 7px;
+  padding: 5px;
+  border-radius: 4px;
+  flex: 1;
+}
+
+.mock-ledger-thumb {
+  width: 28px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.mock-ledger-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.template-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.template-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.template-card-desc {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .template-gallery {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Logo Gallery (4 Switchable SVG Marks)
+   ========================================================================== */
+.logo-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.logo-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.logo-card:hover {
+  border-color: var(--border-strong);
+}
+
+.logo-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.logo-preview-stage {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) var(--space-3);
+  background: #0b0e14;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md);
+}
+
+.logo-preview-stage svg {
+  display: block;
+}
+
+.logo-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .logo-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .logo-gallery {
+    grid-template-columns: 1fr;
+  }
+}
