@@ -136,7 +136,9 @@
       MV.uiStats.render();
     }
 
-    if (
+    if (reason === "memories") {
+      MV.uiDetail.renderMemoriesOnly?.();
+    } else if (
       reason === "detail" ||
       reason === "entry" ||
       reason === "reviewers" ||

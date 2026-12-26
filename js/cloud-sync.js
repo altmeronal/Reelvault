@@ -658,15 +658,33 @@
     return syncInFlight;
   }
 
-  function schedulePush() {
+  function isUserActivelyTyping() {
+    if (typeof document === "undefined") return false;
+    const el = document.activeElement;
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toUpperCase();
+    const isTextLike =
+      tag === "TEXTAREA" ||
+      (tag === "INPUT" &&
+        (!el.type || ["text", "search", "url", "email", "password"].includes(el.type.toLowerCase())));
+    if (!isTextLike) return false;
+    if (typeof el.closest !== "function") return false;
+    return Boolean(el.closest("#detail-modal, #add-modal, #settings-modal, #view-favorites"));
+  }
+
+  function schedulePush(delayMs = 2500) {
     if (!isSessionValid()) return;
     cloudState.pendingPush = true;
     emit();
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => {
       pushTimer = null;
+      if (isUserActivelyTyping()) {
+        schedulePush(3000);
+        return;
+      }
       syncNow().catch(() => {});
-    }, 2500);
+    }, delayMs);
   }
 
   async function init() {
@@ -699,6 +717,7 @@
         if (
           global.document.visibilityState === "visible" &&
           isSessionValid() &&
+          !isUserActivelyTyping() &&
           Date.now() - lastAutoPullAt > 20000
         ) {
           lastAutoPullAt = Date.now();

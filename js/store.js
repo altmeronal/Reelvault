@@ -489,7 +489,7 @@
     return Array.isArray(entry.memories) ? entry.memories.length : 0;
   }
 
-  async function persistEntry(entry) {
+  async function persistEntry(entry, opts = {}) {
     if (!entry) return;
     const record = stripForStorage(entry);
     entry.updatedAt = record.updatedAt;
@@ -511,7 +511,7 @@
     if (state.ready && MV.vaultSync) {
       MV.vaultSync.markDirty();
     }
-    if (state.ready && MV.cloudSync) {
+    if (state.ready && MV.cloudSync && !opts.deferCloudSync) {
       MV.cloudSync.schedulePush();
     }
   }
@@ -682,7 +682,7 @@
         await persistEntry(entry);
       }
       if (state.activeDetailId === entryId) {
-        emit("detail");
+        emit("memories");
       }
       return mapped;
     } catch (err) {
@@ -1502,6 +1502,7 @@
       }
     },
     closeDetail() {
+      MV.store.flushPendingSaves();
       state.activeDetailId = null;
       emit("detail");
     },
@@ -1566,11 +1567,11 @@
         noteTimers.delete(entryId);
         persistEntry(entry);
       } else {
-        const flush = () => {
+        const flush = (opts = { deferCloudSync: true }) => {
           noteTimers.delete(entryId);
-          persistEntry(entry);
+          persistEntry(entry, opts);
         };
-        const timer = setTimeout(flush, 300);
+        const timer = setTimeout(() => flush({ deferCloudSync: true }), 600);
         noteTimers.set(entryId, { timer, entryId, flush });
       }
     },
@@ -1720,7 +1721,7 @@
       return uiMemory;
     },
 
-    updateMemoryCaption(entryId, memoryId, caption) {
+    updateMemoryCaption(entryId, memoryId, caption, immediate = false) {
       const entry = getEntryById(entryId);
       if (!entry || !entry.memories) return;
       const mem = entry.memories.find((m) => m.id === memoryId);
@@ -1730,7 +1731,7 @@
       const prevEntry = captionTimers.get(memoryId);
       if (prevEntry) clearTimeout(prevEntry.timer || prevEntry);
 
-      const flush = async () => {
+      const flush = async (opts = { deferCloudSync: true }) => {
         captionTimers.delete(memoryId);
         const now = Date.now();
         mem.updatedAt = now;
@@ -1753,13 +1754,17 @@
             rec.updatedAt = now;
           }
         }
-        if (state.ready && MV.cloudSync) {
+        if (state.ready && MV.cloudSync && !opts.deferCloudSync) {
           MV.cloudSync.schedulePush();
         }
       };
 
-      const timer = setTimeout(flush, 300);
-      captionTimers.set(memoryId, { timer, flush });
+      if (immediate) {
+        flush({ deferCloudSync: false });
+      } else {
+        const timer = setTimeout(() => flush({ deferCloudSync: true }), 600);
+        captionTimers.set(memoryId, { timer, flush });
+      }
     },
 
     async deleteMemory(entryId, memoryId) {
@@ -2143,22 +2148,28 @@
     },
 
     flushPendingSaves() {
+      let flushedAny = false;
       for (const [entryId, pending] of Array.from(noteTimers.entries())) {
         clearTimeout(pending?.timer || pending);
         noteTimers.delete(entryId);
+        flushedAny = true;
         if (typeof pending?.flush === "function") {
-          pending.flush();
+          pending.flush({ deferCloudSync: true });
         } else {
           const entry = getEntryById(entryId);
-          if (entry) persistEntry(entry);
+          if (entry) persistEntry(entry, { deferCloudSync: true });
         }
       }
       for (const [memoryId, pending] of Array.from(captionTimers.entries())) {
         clearTimeout(pending?.timer || pending);
         captionTimers.delete(memoryId);
+        flushedAny = true;
         if (typeof pending?.flush === "function") {
-          pending.flush();
+          pending.flush({ deferCloudSync: true });
         }
+      }
+      if (flushedAny && state.ready && MV.cloudSync) {
+        MV.cloudSync.schedulePush();
       }
     },
 
@@ -2178,6 +2189,77 @@
         return copy;
       });
       const incomingMems = Array.isArray(memories) ? memories : [];
+
+      // Preserve any live in-progress review notes (pending timer or focused textarea)
+      const preserveNotesInto = (targetEntry, liveEntry, revKey, seasonKey, liveVal) => {
+        if (!targetEntry || !revKey) return;
+        const applyVal = (val) => {
+          if (seasonKey === "overall" || seasonKey == null) {
+            targetEntry.reviews = targetEntry.reviews || { me: {}, partner: {} };
+            targetEntry.reviews[revKey] = targetEntry.reviews[revKey] || {};
+            targetEntry.reviews[revKey].notes = val;
+          } else {
+            targetEntry.seasonsData = targetEntry.seasonsData || [];
+            const sObj = targetEntry.seasonsData.find((s) => s.seasonNumber === Number(seasonKey));
+            if (sObj) {
+              sObj.reviews = sObj.reviews || { me: {}, partner: {} };
+              sObj.reviews[revKey] = sObj.reviews[revKey] || {};
+              sObj.reviews[revKey].notes = val;
+            }
+          }
+        };
+        if (typeof liveVal === "string") {
+          applyVal(liveVal);
+          return;
+        }
+        if (liveEntry) {
+          if (seasonKey === "overall" || seasonKey == null) {
+            const n = liveEntry.reviews?.[revKey]?.notes;
+            if (typeof n === "string") applyVal(n);
+          } else {
+            const liveS = (liveEntry.seasonsData || []).find((s) => s.seasonNumber === Number(seasonKey));
+            const n = liveS?.reviews?.[revKey]?.notes;
+            if (typeof n === "string") applyVal(n);
+          }
+        }
+      };
+
+      for (const pendingId of noteTimers.keys()) {
+        const liveEntry = getEntryById(pendingId);
+        const target = cleanEntries.find((e) => e.id === pendingId);
+        if (liveEntry && target) {
+          preserveNotesInto(target, liveEntry, "me", "overall");
+          preserveNotesInto(target, liveEntry, "partner", "overall");
+          (liveEntry.seasonsData || []).forEach((s) => {
+            preserveNotesInto(target, liveEntry, "me", s.seasonNumber);
+            preserveNotesInto(target, liveEntry, "partner", s.seasonNumber);
+          });
+        }
+      }
+
+      if (typeof document !== "undefined" && state.activeDetailId) {
+        const activeEl = document.activeElement;
+        const panelEl = document.getElementById("detail-modal-content");
+        if (
+          activeEl &&
+          panelEl &&
+          panelEl.contains &&
+          panelEl.contains(activeEl) &&
+          activeEl.dataset &&
+          activeEl.dataset.revNotes
+        ) {
+          const target = cleanEntries.find((e) => e.id === state.activeDetailId);
+          if (target) {
+            preserveNotesInto(
+              target,
+              null,
+              activeEl.dataset.revNotes,
+              state.activeDetailSeason,
+              activeEl.value
+            );
+          }
+        }
+      }
 
       if (deletedEntries && typeof deletedEntries === "object") {
         state.deletedEntries = deepClone(deletedEntries);

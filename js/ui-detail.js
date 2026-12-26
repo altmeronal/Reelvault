@@ -300,17 +300,33 @@
     const { activeDetailId, activeDetailSeason, activeDetailLens, reviewers } = MV.store.state;
 
     if (!activeDetailId) {
+      delete panel.dataset.renderedKey;
       backdrop.hidden = true;
       return;
     }
 
     const entry = MV.store.getEntryById(activeDetailId);
     if (!entry) {
+      delete panel.dataset.renderedKey;
       backdrop.hidden = true;
       return;
     }
 
     backdrop.hidden = false;
+
+    const renderKey = `${entry.id}|${activeDetailSeason}|${activeDetailLens}`;
+    const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+    const isTypingInPanel = Boolean(
+      activeEl &&
+        panel.contains &&
+        panel.contains(activeEl) &&
+        activeEl.matches &&
+        activeEl.matches('textarea, input[type="text"], input:not([type]), input[type="search"], input[type="url"]')
+    );
+    if (panel.dataset.renderedKey === renderKey && isTypingInPanel) {
+      renderMemoriesOnly();
+      return;
+    }
 
     let activeReviews = entry.reviews || { me: {}, partner: {} };
     let scopeLabel = entry.type === "tv" ? "Overall Series" : "Film Review";
@@ -522,16 +538,105 @@
         </section>
 
         <!-- Memories & Receipts -->
-        ${renderMemoriesSection(entry)}
+        <div id="detail-memories-host">${renderMemoriesSection(entry)}</div>
       </div>
     `;
 
+    panel.dataset.renderedKey = renderKey;
     bindDetailEvents(entry);
+  }
+
+  function bindMemoryEvents(host, entry) {
+    if (!host || !entry) return;
+    // Memory uploads (file picker + drag-and-drop)
+    const fileInput = host.querySelector("#memory-file-input");
+    const dropzone = host.querySelector("#memory-dropzone");
+    host.querySelector("#btn-trigger-memory-upload")?.addEventListener("click", () => {
+      fileInput?.click();
+    });
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) return;
+      for (const file of files) {
+        try {
+          const compressed = await MV.store.compressImageFile(file);
+          await MV.store.addMemory(entry.id, {
+            caption: file.name.replace(/\.[^.]+$/, ""),
+            date: new Date().toISOString().slice(0, 10),
+            blob: compressed.blob,
+            src: compressed.src,
+          });
+        } catch {
+          MV.toast(`Could not read ${file.name}`);
+        }
+      }
+      MV.toast(`Attached ${files.length} compressed memor${files.length > 1 ? "ies" : "y"}`);
+    }
+
+    fileInput?.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    if (dropzone) {
+      ["dragenter", "dragover"].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+      dropzone.addEventListener("drop", (e) => {
+        handleFiles(e.dataTransfer?.files);
+      });
+    }
+
+    // Memory captions (debounced IDB save on input, immediate flush + cloud sync on blur), delete, lightbox
+    host.querySelectorAll("[data-memory-caption]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        MV.store.updateMemoryCaption(entry.id, inp.dataset.memoryCaption, inp.value, false);
+      });
+      inp.addEventListener("blur", () => {
+        MV.store.updateMemoryCaption(entry.id, inp.dataset.memoryCaption, inp.value, true);
+      });
+    });
+
+    host.querySelectorAll("[data-delete-memory]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        MV.store.deleteMemory(entry.id, btn.dataset.deleteMemory);
+        MV.toast("Memory removed.");
+      });
+    });
+
+    host.querySelectorAll("[data-open-lightbox]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        MV.store.openLightbox(entry.id, Number(btn.dataset.openLightbox));
+      });
+    });
+  }
+
+  function renderMemoriesOnly() {
+    const entry = MV.store.getEntryById(MV.store.state.activeDetailId);
+    const host = document.getElementById("detail-memories-host");
+    if (!entry || !host) return;
+    const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+    if (activeEl && host.contains && host.contains(activeEl)) {
+      return;
+    }
+    host.innerHTML = renderMemoriesSection(entry);
+    bindMemoryEvents(host, entry);
   }
 
   function bindDetailEvents(entry) {
     const panel = document.getElementById("detail-modal-content");
-    const { activeDetailSeason } = MV.store.state;
+    const { activeDetailSeason, activeDetailLens, reviewers } = MV.store.state;
+    const pinRev = activeDetailLens === "partner" ? "partner" : "me";
 
     panel.querySelector(".detail-poster")?.addEventListener(
       "error",
@@ -748,74 +853,8 @@
       });
     });
 
-    // Memory uploads (file picker + drag-and-drop)
-    const fileInput = panel.querySelector("#memory-file-input");
-    const dropzone = panel.querySelector("#memory-dropzone");
-    panel.querySelector("#btn-trigger-memory-upload")?.addEventListener("click", () => {
-      fileInput?.click();
-    });
-
-    async function handleFiles(fileList) {
-      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
-      if (!files.length) return;
-      for (const file of files) {
-        try {
-          const compressed = await MV.store.compressImageFile(file);
-          await MV.store.addMemory(entry.id, {
-            caption: file.name.replace(/\.[^.]+$/, ""),
-            date: new Date().toISOString().slice(0, 10),
-            blob: compressed.blob,
-            src: compressed.src,
-          });
-        } catch {
-          MV.toast(`Could not read ${file.name}`);
-        }
-      }
-      MV.toast(`Attached ${files.length} compressed memor${files.length > 1 ? "ies" : "y"}`);
-    }
-
-    fileInput?.addEventListener("change", (e) => {
-      handleFiles(e.target.files);
-      e.target.value = "";
-    });
-
-    if (dropzone) {
-      ["dragenter", "dragover"].forEach((ev) => {
-        dropzone.addEventListener(ev, (e) => {
-          e.preventDefault();
-          dropzone.classList.add("is-dragover");
-        });
-      });
-      ["dragleave", "drop"].forEach((ev) => {
-        dropzone.addEventListener(ev, (e) => {
-          e.preventDefault();
-          dropzone.classList.remove("is-dragover");
-        });
-      });
-      dropzone.addEventListener("drop", (e) => {
-        handleFiles(e.dataTransfer?.files);
-      });
-    }
-
-    // Memory captions, delete, lightbox
-    panel.querySelectorAll("[data-memory-caption]").forEach((inp) => {
-      inp.addEventListener("input", () => {
-        MV.store.updateMemoryCaption(entry.id, inp.dataset.memoryCaption, inp.value);
-      });
-    });
-
-    panel.querySelectorAll("[data-delete-memory]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        MV.store.deleteMemory(entry.id, btn.dataset.deleteMemory);
-        MV.toast("Memory removed.");
-      });
-    });
-
-    panel.querySelectorAll("[data-open-lightbox]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        MV.store.openLightbox(entry.id, Number(btn.dataset.openLightbox));
-      });
-    });
+    // Isolated memory events
+    bindMemoryEvents(panel.querySelector("#detail-memories-host"), entry);
   }
 
   function renderLightbox() {
@@ -848,6 +887,7 @@
 
   MV.uiDetail = {
     render: renderDetailModal,
+    renderMemoriesOnly,
     renderLightbox,
   };
 })(window);
