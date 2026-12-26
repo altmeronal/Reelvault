@@ -312,6 +312,15 @@
     }
   }
 
+  const SYNCED_SETTINGS_KEYS = new Set([
+    "reviewers",
+    "colorScale",
+    "template",
+    "logo",
+    "favorites",
+    "bannerDismissed",
+  ]);
+
   const state = {
     ready: false,
     storageMode: "indexeddb", // "indexeddb" | "memory"
@@ -335,6 +344,9 @@
     logo: "tier-trio",
     favorites: createEmptyFavorites(),
     bannerDismissed: false,
+    settingsUpdatedAt: 0,
+    deletedEntries: {},
+    deletedMemories: {},
     demoRemovedCount: 0,
     entries: [],
     activeDetailId: null,
@@ -483,6 +495,12 @@
     entry.updatedAt = record.updatedAt;
     entry.createdAt = record.createdAt;
     entry.memoryCount = record.memoryCount;
+    if (entry.id && state.deletedEntries && state.deletedEntries[entry.id]) {
+      delete state.deletedEntries[entry.id];
+      if (canUseIdb()) {
+        MV.db.setSetting("deletedEntries", deepClone(state.deletedEntries)).catch(() => {});
+      }
+    }
     if (canUseIdb()) {
       try {
         await MV.db.putEntry(record);
@@ -493,18 +511,31 @@
     if (state.ready && MV.vaultSync) {
       MV.vaultSync.markDirty();
     }
+    if (state.ready && MV.cloudSync) {
+      MV.cloudSync.schedulePush();
+    }
   }
 
   async function persistSetting(key, value) {
+    const isSynced = SYNCED_SETTINGS_KEYS.has(key);
+    if (isSynced && state.ready) {
+      state.settingsUpdatedAt = Date.now();
+    }
     if (canUseIdb()) {
       try {
         await MV.db.setSetting(key, value);
+        if (isSynced && state.ready) {
+          await MV.db.setSetting("settingsUpdatedAt", state.settingsUpdatedAt);
+        }
       } catch (err) {
         reportDbError("settings", err);
       }
     }
-    if (state.ready && key !== "apiKeys" && key !== "vaultFileHandle" && MV.vaultSync) {
+    if (state.ready && isSynced && MV.vaultSync) {
       MV.vaultSync.markDirty();
+    }
+    if (state.ready && isSynced && MV.cloudSync) {
+      MV.cloudSync.schedulePush();
     }
   }
 
@@ -532,6 +563,9 @@
         await MV.db.setSetting("logoMigratedV2", true);
         await MV.db.setSetting("favorites", createEmptyFavorites());
         await MV.db.setSetting("bannerDismissed", bannerDismissed);
+        await MV.db.setSetting("settingsUpdatedAt", 0);
+        await MV.db.setSetting("deletedEntries", {});
+        await MV.db.setSetting("deletedMemories", {});
         await MV.db.setSetting("initialized", true);
         await MV.db.setSetting("demoCleaned", true);
 
@@ -542,6 +576,9 @@
         state.logo = "tier-trio";
         state.favorites = createEmptyFavorites();
         state.bannerDismissed = bannerDismissed;
+        state.settingsUpdatedAt = 0;
+        state.deletedEntries = {};
+        state.deletedMemories = {};
         state.demoRemovedCount = 0;
         state.entries = [];
       } else {
@@ -580,6 +617,15 @@
         }
         state.favorites = normalizeFavorites(savedSettings.favorites);
         state.bannerDismissed = Boolean(savedSettings.bannerDismissed);
+        state.settingsUpdatedAt = Number(savedSettings.settingsUpdatedAt) || 0;
+        state.deletedEntries =
+          savedSettings.deletedEntries && typeof savedSettings.deletedEntries === "object"
+            ? deepClone(savedSettings.deletedEntries)
+            : {};
+        state.deletedMemories =
+          savedSettings.deletedMemories && typeof savedSettings.deletedMemories === "object"
+            ? deepClone(savedSettings.deletedMemories)
+            : {};
         state.entries = entriesToLoad.map((e) => ({
           ...ensureArtwork(e),
           memoryCount: Number(e.memoryCount) || 0,
@@ -1638,6 +1684,7 @@
         caption: memory.caption || "Untitled memory",
         date: memory.date || new Date().toISOString().slice(0, 10),
         createdAt,
+        updatedAt: createdAt,
         blob,
       };
 
@@ -1651,6 +1698,7 @@
         caption: record.caption,
         date: record.date,
         createdAt,
+        updatedAt: createdAt,
         src: displaySrc,
       };
 
@@ -1684,12 +1732,15 @@
 
       const flush = async () => {
         captionTimers.delete(memoryId);
+        const now = Date.now();
+        mem.updatedAt = now;
         if (canUseIdb()) {
           try {
             const existing = await MV.db.getMemoriesForEntry(entryId);
             const rec = existing.find((r) => r.id === memoryId);
             if (rec) {
               rec.caption = caption;
+              rec.updatedAt = now;
               await MV.db.putMemory(rec);
             }
           } catch (err) {
@@ -1697,7 +1748,13 @@
           }
         } else {
           const rec = memoryFallbackRecords.get(memoryId);
-          if (rec) rec.caption = caption;
+          if (rec) {
+            rec.caption = caption;
+            rec.updatedAt = now;
+          }
+        }
+        if (state.ready && MV.cloudSync) {
+          MV.cloudSync.schedulePush();
         }
       };
 
@@ -1712,9 +1769,12 @@
       entry.memoryCount = entry.memories.length;
       revokeMemoryUrl(memoryId);
 
+      state.deletedMemories = state.deletedMemories || {};
+      state.deletedMemories[memoryId] = Date.now();
       if (canUseIdb()) {
         try {
           await MV.db.deleteMemory(memoryId);
+          await MV.db.setSetting("deletedMemories", deepClone(state.deletedMemories));
         } catch (err) {
           reportDbError("memory deletion", err);
         }
@@ -1834,10 +1894,13 @@
         persistSetting("favorites", deepClone(state.favorites));
       }
 
+      state.deletedEntries = state.deletedEntries || {};
+      state.deletedEntries[entryId] = Date.now();
       if (canUseIdb()) {
         try {
           await MV.db.deleteEntry(entryId);
           await MV.db.deleteMemoriesForEntry(entryId);
+          await MV.db.setSetting("deletedEntries", deepClone(state.deletedEntries));
         } catch (err) {
           reportDbError("entry deletion", err);
         }
@@ -1849,6 +1912,9 @@
 
       if (state.ready && MV.vaultSync) {
         MV.vaultSync.markDirty();
+      }
+      if (state.ready && MV.cloudSync) {
+        MV.cloudSync.schedulePush();
       }
       emit("entry");
       return true;
@@ -2093,6 +2159,128 @@
         if (typeof pending?.flush === "function") {
           pending.flush();
         }
+      }
+    },
+
+    async applyCloudState({
+      entries,
+      memories,
+      settings,
+      settingsUpdatedAt,
+      deletedEntries,
+      deletedMemories,
+    }) {
+      // Apply remote-merged state directly to IndexedDB + memory WITHOUT calling schedulePush()
+      const cleanEntries = (entries || []).map((e) => {
+        const copy = deepClone(e);
+        delete copy.memories;
+        delete copy.memoriesLoaded;
+        return copy;
+      });
+      const incomingMems = Array.isArray(memories) ? memories : [];
+
+      if (deletedEntries && typeof deletedEntries === "object") {
+        state.deletedEntries = deepClone(deletedEntries);
+      }
+      if (deletedMemories && typeof deletedMemories === "object") {
+        state.deletedMemories = deepClone(deletedMemories);
+      }
+      if (settings && typeof settings === "object") {
+        if (settings.reviewers) {
+          state.reviewers = { ...deepClone(MV.DEFAULT_REVIEWERS), ...deepClone(settings.reviewers) };
+        }
+        if (Array.isArray(settings.colorScale) && settings.colorScale.length > 0) {
+          state.colorScale = deepClone(settings.colorScale);
+        }
+        if (typeof settings.template === "string" && settings.template) {
+          state.template = settings.template;
+        }
+        if (typeof settings.logo === "string" && settings.logo) {
+          state.logo = settings.logo;
+        }
+        if (settings.favorites && typeof settings.favorites === "object") {
+          state.favorites = normalizeFavorites(settings.favorites);
+        }
+        if (typeof settings.bannerDismissed === "boolean") {
+          state.bannerDismissed = settings.bannerDismissed;
+        }
+      }
+      if (typeof settingsUpdatedAt === "number") {
+        state.settingsUpdatedAt = settingsUpdatedAt;
+      }
+
+      // Compute exact memory counts from final memory list
+      const countMap = new Map();
+      incomingMems.forEach((m) => {
+        countMap.set(m.entryId, (countMap.get(m.entryId) || 0) + 1);
+      });
+      cleanEntries.forEach((e) => {
+        e.memoryCount = countMap.get(e.id) || 0;
+      });
+
+      if (canUseIdb()) {
+        await MV.db.clearEntries();
+        await MV.db.clearMemories();
+        if (cleanEntries.length) await MV.db.putEntries(cleanEntries);
+        if (incomingMems.length) {
+          await MV.db.putMemories(
+            incomingMems.map((m) => ({
+              id: m.id,
+              entryId: m.entryId,
+              caption: m.caption || "Untitled memory",
+              date: m.date || "",
+              createdAt: m.createdAt || Date.now(),
+              updatedAt: m.updatedAt || m.createdAt || Date.now(),
+              blob: m.blob || null,
+            }))
+          );
+        }
+        await MV.db.setSetting("reviewers", deepClone(state.reviewers));
+        await MV.db.setSetting("colorScale", deepClone(state.colorScale));
+        await MV.db.setSetting("template", state.template);
+        await MV.db.setSetting("logo", state.logo);
+        await MV.db.setSetting("favorites", deepClone(state.favorites));
+        await MV.db.setSetting("bannerDismissed", Boolean(state.bannerDismissed));
+        await MV.db.setSetting("settingsUpdatedAt", state.settingsUpdatedAt);
+        await MV.db.setSetting("deletedEntries", deepClone(state.deletedEntries));
+        await MV.db.setSetting("deletedMemories", deepClone(state.deletedMemories));
+        await MV.db.setSetting("initialized", true);
+      } else {
+        memoryFallbackRecords.clear();
+        incomingMems.forEach((m) => {
+          memoryFallbackRecords.set(m.id, { ...m, src: m.src || "" });
+        });
+      }
+
+      revokeAllMemoryUrls();
+      state.entries = cleanEntries.map((e) => ({
+        ...ensureArtwork(e),
+        memories: canUseIdb()
+          ? []
+          : incomingMems
+              .filter((m) => m.entryId === e.id)
+              .map((m) => ({
+                id: m.id,
+                entryId: m.entryId,
+                caption: m.caption || "Untitled memory",
+                date: m.date || "",
+                createdAt: m.createdAt || 0,
+                updatedAt: m.updatedAt || m.createdAt || 0,
+                src: m.blob ? getMemoryDisplayUrl(m) : m.src || "",
+              })),
+        memoriesLoaded: !canUseIdb(),
+      }));
+
+      if (state.activeDetailId && !getEntryById(state.activeDetailId)) {
+        state.activeDetailId = null;
+      }
+      if (state.lightbox.entryId && !getEntryById(state.lightbox.entryId)) {
+        state.lightbox = { entryId: null, index: 0 };
+      }
+
+      emit("init");
+      if (state.activeDetailId && canUseIdb()) {
+        loadMemoriesForEntry(state.activeDetailId);
       }
     },
   };

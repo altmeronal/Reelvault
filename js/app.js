@@ -34,9 +34,34 @@
   function syncVaultStatusPill(sync) {
     const pill = document.getElementById("btn-vault-status");
     const textEl = document.getElementById("vault-status-text");
-    if (!pill || !textEl || !sync) return;
+    if (!pill || !textEl) return;
 
+    const cloud = MV.cloudSync?.state;
     pill.className = "btn btn-sm vault-status-pill";
+    if (cloud && cloud.status !== "signed-out") {
+      if (cloud.status === "syncing") {
+        pill.classList.add("vault-status-pill--connected");
+        textEl.textContent = "Syncing...";
+        pill.title = "Syncing with Supabase cloud";
+      } else if (cloud.status === "error") {
+        pill.classList.add("vault-status-pill--error");
+        textEl.textContent = "Cloud Error";
+        pill.title = cloud.lastError || "Cloud sync error — click to open Settings";
+      } else if (cloud.pendingPush) {
+        pill.classList.add("vault-status-pill--warn");
+        textEl.textContent = "Cloud Saving...";
+        pill.title = "Uploading recent edits to Supabase";
+      } else {
+        pill.classList.add("vault-status-pill--connected");
+        textEl.textContent = "Cloud Synced";
+        pill.title = cloud.email
+          ? `Synced across devices as ${cloud.email}`
+          : "Synced across devices with Supabase";
+      }
+      return;
+    }
+
+    if (!sync) return;
     if (sync.status === "connected") {
       pill.classList.add("vault-status-pill--connected");
       textEl.textContent = `Synced: ${sync.fileName || "vault.json"}`;
@@ -172,7 +197,7 @@
       }
       MV.uiSettings.openSettingsModal();
       setTimeout(() => {
-        document.getElementById("settings-backup-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById("settings-cloud-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 60);
     });
     document.getElementById("btn-open-templates")?.addEventListener("click", () => {
@@ -368,6 +393,11 @@
       MV.vaultSync.subscribe(syncVaultStatusPill);
       await MV.vaultSync.init();
       syncVaultStatusPill(MV.vaultSync.state);
+    }
+    if (MV.cloudSync) {
+      MV.cloudSync.subscribe(() => syncVaultStatusPill(MV.vaultSync?.state));
+      await MV.cloudSync.init();
+      syncVaultStatusPill(MV.vaultSync?.state);
     }
     if (MV.store.state.storageMode === "memory") {
       MV.toast("IndexedDB unavailable — running in temporary memory mode.");

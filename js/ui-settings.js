@@ -121,6 +121,68 @@
           </div>
         </section>
 
+        <!-- Cloud Sync (Supabase — Mac, Phone & Partner) -->
+        <section id="settings-cloud-section">
+          <div class="section-header" style="margin-bottom:var(--space-3)">
+            <h3 class="section-title">Cloud Sync (Mac, Phone &amp; Partner)</h3>
+            <span class="tag-chip">${(() => {
+              const cs = MV.cloudSync?.state;
+              if (!cs || cs.status === "signed-out") return "Not Connected";
+              if (cs.status === "syncing") return "Syncing...";
+              if (cs.status === "error") return "Sync Error";
+              return "Connected";
+            })()}</span>
+          </div>
+          <div class="backup-box">
+            ${(() => {
+              const cs = MV.cloudSync?.state;
+              if (!cs) {
+                return `<p style="font-size:var(--text-sm);color:var(--text-muted)">Cloud sync module unavailable.</p>`;
+              }
+              if (cs.status !== "signed-out") {
+                const syncedText = cs.lastSyncedAt
+                  ? `Last synced ${new Date(cs.lastSyncedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                  : "Ready to sync";
+                return `
+                  <p style="font-size:var(--text-sm);color:var(--text-secondary)">
+                    Signed in as <strong>${esc(cs.email)}</strong> &middot; <span style="color:var(--text-muted)">${esc(syncedText)}</span>
+                  </p>
+                  <p style="font-size:var(--text-xs);color:var(--text-muted)">
+                    Movies, ratings, reviews, favorites, settings, and memory photos sync automatically across every device signed into this account.
+                  </p>
+                  ${cs.lastError ? `<div class="tmdb-status tmdb-status--error">${esc(cs.lastError)}</div>` : ""}
+                  <div class="backup-actions">
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-cloud-sync-now"${cs.status === "syncing" ? " disabled" : ""}>${cs.status === "syncing" ? "Syncing..." : "Sync Now"}</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-cloud-signout">Sign Out</button>
+                  </div>
+                `;
+              }
+              return `
+                <p style="font-size:var(--text-xs);color:var(--text-muted)">
+                  Use the <strong>same email &amp; password</strong> on your laptop, your phone, and your partner&rsquo;s phone to keep all 3 devices in sync (including photos &amp; reviews). Your local vault stays safe offline.
+                </p>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="cloud-email">Shared Vault Email</label>
+                    <input type="email" id="cloud-email" class="text-input" placeholder="you@example.com" autocomplete="email" />
+                  </div>
+                  <div class="form-field">
+                    <label for="cloud-password">Password (min 6 chars)</label>
+                    <input type="password" id="cloud-password" class="text-input" placeholder="Create or enter password" autocomplete="current-password" />
+                  </div>
+                </div>
+                <div class="backup-row">
+                  <span id="cloud-auth-status" class="tmdb-status" style="margin-top:0"></span>
+                  <div class="backup-actions">
+                    <button type="button" class="btn btn-sm" id="btn-cloud-signup">Create Account</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-cloud-signin">Sign In</button>
+                  </div>
+                </div>
+              `;
+            })()}
+          </div>
+        </section>
+
         <!-- Survive Browser Wipes — Disk File Auto-Sync & JSON Backups -->
         <section id="settings-backup-section">
           <div class="section-header" style="margin-bottom:var(--space-3)">
@@ -350,6 +412,85 @@
     panel.querySelector("#btn-confirm-clear-vault")?.addEventListener("click", async () => {
       const res = await MV.store.clearAllEntries();
       MV.toast(`Cleared ${res.removed} title${res.removed !== 1 ? "s" : ""} from your vault.`);
+      openSettingsModal();
+    });
+
+    // Cloud Sync (Supabase) controls
+    panel.querySelector("#btn-cloud-signup")?.addEventListener("click", async () => {
+      const email = panel.querySelector("#cloud-email")?.value || "";
+      const pw = panel.querySelector("#cloud-password")?.value || "";
+      const statusEl = panel.querySelector("#cloud-auth-status");
+      const btn = panel.querySelector("#btn-cloud-signup");
+      if (btn) btn.disabled = true;
+      if (statusEl) {
+        statusEl.className = "tmdb-status";
+        statusEl.textContent = "Creating account...";
+      }
+      try {
+        const res = await MV.cloudSync.signUp(email, pw);
+        if (res.needsConfirmation) {
+          if (statusEl) {
+            statusEl.className = "tmdb-status tmdb-status--ok";
+            statusEl.textContent = res.message;
+          }
+          MV.toast("Check your email to confirm your account.");
+        } else {
+          MV.toast("Cloud sync enabled & synced!");
+          openSettingsModal();
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "tmdb-status tmdb-status--error";
+          statusEl.textContent = err?.message || "Could not create account.";
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    panel.querySelector("#btn-cloud-signin")?.addEventListener("click", async () => {
+      const email = panel.querySelector("#cloud-email")?.value || "";
+      const pw = panel.querySelector("#cloud-password")?.value || "";
+      const statusEl = panel.querySelector("#cloud-auth-status");
+      const btn = panel.querySelector("#btn-cloud-signin");
+      if (btn) btn.disabled = true;
+      if (statusEl) {
+        statusEl.className = "tmdb-status";
+        statusEl.textContent = "Signing in & syncing...";
+      }
+      try {
+        await MV.cloudSync.signIn(email, pw);
+        MV.toast("Signed in — vault synced with cloud!");
+        openSettingsModal();
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "tmdb-status tmdb-status--error";
+          statusEl.textContent = err?.message || "Sign in failed.";
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    panel.querySelector("#btn-cloud-sync-now")?.addEventListener("click", async () => {
+      const btn = panel.querySelector("#btn-cloud-sync-now");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Syncing...";
+      }
+      try {
+        const res = await MV.cloudSync.syncNow();
+        MV.toast(`Synced ${res.entries} title${res.entries !== 1 ? "s" : ""} & ${res.memories} photo${res.memories !== 1 ? "s" : ""}!`);
+      } catch (err) {
+        MV.toast(err?.message || "Sync failed.");
+      } finally {
+        openSettingsModal();
+      }
+    });
+
+    panel.querySelector("#btn-cloud-signout")?.addEventListener("click", async () => {
+      await MV.cloudSync.signOut();
+      MV.toast("Signed out of Cloud Sync (local vault kept safely on this device).");
       openSettingsModal();
     });
 
