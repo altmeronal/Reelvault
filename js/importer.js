@@ -738,14 +738,36 @@
       const runtimeNum = Number(getVal("runtimeMinutes").replace(/[^0-9]/g, "")) || null;
       const seasonsNum = type === "tv" ? Number(getVal("seasons").replace(/[^0-9]/g, "")) || 1 : null;
 
-      // Preserve EVERY unmapped spreadsheet column verbatim
+      // Preserve unmapped spreadsheet columns with custom cleanup rules
       const extraColumns = {};
+      const castList = parseList(getVal("cast"));
       headers.forEach((headerName, cIdx) => {
         if (mappedCols.has(cIdx)) return;
         const val = row[cIdx]?.value?.trim();
-        if (val) {
-          extraColumns[headerName] = val;
+        if (!val) return;
+        const normHeader = String(headerName || "").trim().toLowerCase();
+        if (normHeader === "column p" || normHeader === "column v") return;
+        if (normHeader === "column w") {
+          if (!extraColumns["Main Actor"]) extraColumns["Main Actor"] = val;
+          val
+            .split(/[,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .reverse()
+            .forEach((actor) => {
+              if (!castList.some((c) => String(c).toLowerCase() === actor.toLowerCase())) {
+                castList.unshift(actor);
+              }
+            });
+          return;
         }
+        if (normHeader === "column m") {
+          if (!extraColumns["Color Rating (Words)"]) {
+            extraColumns["Color Rating (Words)"] = val;
+          }
+          return;
+        }
+        extraColumns[headerName] = val;
       });
 
       const palettes = [
@@ -770,7 +792,7 @@
         episodes: null,
         genres: parseList(getVal("genres")),
         director: getVal("director"),
-        cast: parseList(getVal("cast")),
+        cast: castList,
         synopsis: "",
         budget: parseMoney(getVal("budget")),
         revenue: parseMoney(getVal("revenue")),

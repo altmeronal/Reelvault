@@ -468,6 +468,9 @@
       MV.cloudSync.subscribe(() => syncVaultStatusPill(MV.vaultSync?.state));
       await MV.cloudSync.init();
       syncVaultStatusPill(MV.vaultSync?.state);
+      if (MV.store.state.columnsMigratedCount > 0) {
+        MV.cloudSync.schedulePush(1000);
+      }
     }
     if (MV.store.state.storageMode === "memory") {
       MV.toast("IndexedDB unavailable — running in temporary memory mode.");

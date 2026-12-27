@@ -348,6 +348,7 @@
     deletedEntries: {},
     deletedMemories: {},
     demoRemovedCount: 0,
+    columnsMigratedCount: 0,
     entries: [],
     activeDetailId: null,
     activeDetailSeason: "overall", // "overall" | number (1, 2, ...)
@@ -459,6 +460,53 @@
       entry.backdropUrl = MV.createBackdropSvg(entry.palette);
     }
     return entry;
+  }
+
+  function normalizeSpreadsheetColumns(entry) {
+    if (!entry || !entry.extraColumns || typeof entry.extraColumns !== "object") {
+      return false;
+    }
+    let changed = false;
+    const keys = Object.keys(entry.extraColumns);
+    keys.forEach((k) => {
+      const normK = String(k || "").trim().toLowerCase();
+      if (normK === "column p" || normK === "column v") {
+        delete entry.extraColumns[k];
+        changed = true;
+        return;
+      }
+      if (normK === "column w") {
+        const val = String(entry.extraColumns[k] ?? "").trim();
+        delete entry.extraColumns[k];
+        changed = true;
+        if (val) {
+          if (!entry.extraColumns["Main Actor"]) {
+            entry.extraColumns["Main Actor"] = val;
+          }
+          entry.cast = Array.isArray(entry.cast) ? entry.cast : [];
+          val
+            .split(/[,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .reverse()
+            .forEach((actor) => {
+              if (!entry.cast.some((c) => String(c).toLowerCase() === actor.toLowerCase())) {
+                entry.cast.unshift(actor);
+              }
+            });
+        }
+        return;
+      }
+      if (normK === "column m") {
+        const val = String(entry.extraColumns[k] ?? "").trim();
+        delete entry.extraColumns[k];
+        changed = true;
+        if (val && !entry.extraColumns["Color Rating (Words)"]) {
+          entry.extraColumns["Color Rating (Words)"] = val;
+        }
+      }
+    });
+    return changed;
   }
 
   function ensureSeasonsArray(entry, desiredCount) {
@@ -626,6 +674,17 @@
           savedSettings.deletedMemories && typeof savedSettings.deletedMemories === "object"
             ? deepClone(savedSettings.deletedMemories)
             : {};
+        const migratedEntries = [];
+        entriesToLoad.forEach((e) => {
+          if (normalizeSpreadsheetColumns(e)) {
+            e.updatedAt = Date.now();
+            migratedEntries.push(e);
+          }
+        });
+        if (migratedEntries.length > 0) {
+          await MV.db.putEntries(migratedEntries.map((e) => stripForStorage(e)));
+        }
+        state.columnsMigratedCount = migratedEntries.length;
         state.entries = entriesToLoad.map((e) => ({
           ...ensureArtwork(e),
           memoryCount: Number(e.memoryCount) || 0,
@@ -857,6 +916,17 @@
     return d1 >= d2 ? d1 : d2;
   }
 
+  function getEarliestDateWatched(entry) {
+    const meDates = getWatchDates(entry.reviews?.me);
+    const pDates = getWatchDates(entry.reviews?.partner);
+    const d1 = meDates.length ? meDates[meDates.length - 1] : "";
+    const d2 = pDates.length ? pDates[pDates.length - 1] : "";
+    if (state.lens === "me") return d1;
+    if (state.lens === "partner") return d2;
+    if (d1 && d2) return d1 <= d2 ? d1 : d2;
+    return d1 || d2;
+  }
+
   function getRatingGap(entry) {
     const me = entry?.reviews?.me || {};
     const partner = entry?.reviews?.partner || {};
@@ -1030,6 +1100,15 @@
           if (da !== db) return db.localeCompare(da);
           return (b.releaseYear || 0) - (a.releaseYear || 0);
         }
+        case "dateWatched-asc": {
+          const da = getEarliestDateWatched(a);
+          const db = getEarliestDateWatched(b);
+          if (Boolean(da) !== Boolean(db)) return da ? -1 : 1;
+          if (da !== db) return da.localeCompare(db);
+          const yDiff = (a.releaseYear || 9999) - (b.releaseYear || 9999);
+          if (yDiff !== 0) return yDiff;
+          return a.title.localeCompare(b.title);
+        }
         case "colorRank-desc": {
           const diff = getActiveReviewScore(b, "color") - getActiveReviewScore(a, "color");
           if (diff !== 0) return diff;
@@ -1048,6 +1127,11 @@
         }
         case "releaseYear-desc":
           return (b.releaseYear || 0) - (a.releaseYear || 0);
+        case "releaseYear-asc": {
+          const yDiff = (a.releaseYear || 9999) - (b.releaseYear || 9999);
+          if (yDiff !== 0) return yDiff;
+          return a.title.localeCompare(b.title);
+        }
         case "revenue-desc":
           return (b.revenue || 0) - (a.revenue || 0);
         case "title-asc":
@@ -2057,6 +2141,7 @@
         backdropUrl: payload.backdropUrl || MV.createBackdropSvg(palette),
       };
 
+      normalizeSpreadsheetColumns(newEntry);
       state.entries.unshift(newEntry);
       persistEntry(newEntry);
       emit("entry");
@@ -2074,6 +2159,7 @@
 
     async importSpreadsheetEntries(incomingEntries, mode = "merge") {
       const list = Array.isArray(incomingEntries) ? incomingEntries : [];
+      list.forEach((e) => normalizeSpreadsheetColumns(e));
       const norm = (t) =>
         MV.fuzzy
           ? MV.fuzzy.normalize(t)
@@ -2108,6 +2194,7 @@
               ...(existing.extraColumns || {}),
               ...(imp.extraColumns || {}),
             };
+            normalizeSpreadsheetColumns(existing);
             if (!existing.reviews?.me?.colorId && imp.reviews?.me?.colorId) {
               existing.reviews.me.colorId = imp.reviews.me.colorId;
             }
@@ -2237,6 +2324,7 @@
         const copy = deepClone(e);
         delete copy.memories;
         delete copy.memoriesLoaded;
+        normalizeSpreadsheetColumns(copy);
         return copy;
       });
       const incomingMems = Array.isArray(memories) ? memories : [];
